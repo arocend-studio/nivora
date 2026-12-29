@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, Copy, Check } from 'lucide-react';
 import { PairBadge } from './PairBadge';
-import { formatINR } from '../data/mockData';
+import { formatINR } from '../utils/formatters';
 
 export function CommandSearchModal({ pairs, vaultItems, transactions, onClose }) {
   const [query, setQuery] = useState('');

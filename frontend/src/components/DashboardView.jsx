@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -8,18 +8,12 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { formatINR } from '../data/mockData';
+import { formatINR } from '../utils/formatters';
 import { PairBadge } from './PairBadge';
 
-const MONTHLY_FLOW = [
-  { month: 'Aug', inc: 68000, exp: 32000 },
-  { month: 'Sep', inc: 75000, exp: 28000 },
-  { month: 'Oct', inc: 82000, exp: 35000 },
-  { month: 'Nov', inc: 94000, exp: 29000 },
-  { month: 'Dec', inc: 110000, exp: 11649 },
-];
-
 export function DashboardView({
+  user,
+  pairs,
   activePairFilter,
   vaultItems,
   transactions,
@@ -29,18 +23,16 @@ export function DashboardView({
   onSelectInspect,
   onOpenQuickAdd,
 }) {
-  const [hoveredIdx, setHoveredIdx] = useState(4);
-
+  const [dismissPairBanner, setDismissPairBanner] = React.useState(false);
+  const pairsUnconfigured = pairs.every((p) => !p.email && !p.phone);
   const mask = (val) => (privacyMode ? '••••••' : val);
 
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
     .reduce((sum, t) => sum + t.amount, 0);
-
   const totalExpense = transactions
     .filter((t) => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0);
-
   const totalSaved = transactions
     .filter((t) => t.type === 'savings')
     .reduce((sum, t) => sum + t.amount, 0);
@@ -51,34 +43,18 @@ export function DashboardView({
   const goalPct =
     totalGoalTarget > 0 ? Math.min(100, Math.round((totalGoalSaved / totalGoalTarget) * 100)) : 0;
 
-  const maxVal = 120000;
-  const ptsInc = MONTHLY_FLOW.map((m, i) => [
-    20 + i * 90,
-    115 - Math.round((m.inc / maxVal) * 95),
-  ]);
-  const ptsExp = MONTHLY_FLOW.map((m, i) => [
-    20 + i * 90,
-    115 - Math.round((m.exp / maxVal) * 95),
-  ]);
-
-  const toPath = (pts) =>
-    pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ');
-
-  const areaInc = `${toPath(ptsInc)} L ${ptsInc[ptsInc.length - 1][0]} 120 L ${ptsInc[0][0]} 120 Z`;
-  const hovered = MONTHLY_FLOW[hoveredIdx];
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="font-mono-num text-[11px] uppercase tracking-wider text-emerald-700">
+          <p className="font-mono-num text-[11px] uppercase tracking-wider text-emerald-700 2xl:text-xs">
             Workspace // {activePairFilter === 'all' ? 'Unified View' : `${activePairFilter} Isolated`}
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#0F172A]">
-            Welcome back, Dipak
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl 2xl:text-4xl">
+            Welcome, {user?.name || 'User'}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => onOpenQuickAdd('transaction')}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
@@ -96,15 +72,42 @@ export function DashboardView({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
+      {pairsUnconfigured && !dismissPairBanner && (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
           <div>
-            <span className="text-xs font-medium text-[#64748B]">Net Monthly Cashflow</span>
-            <p className="mt-2 font-display text-4xl font-bold tracking-tight text-[#0F172A]">
+            <p className="text-sm font-semibold text-[#0F172A]">
+              Optional: Set up your Legal &amp; Casual Identity Pairs
+            </p>
+            <p className="text-xs text-[#475569]">
+              Pair your formal email + phone separately from your personal/promo apps anytime in Settings.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              onClick={() => setDismissPairBanner(true)}
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
+            >
+              Skip for now
+            </button>
+            <button
+              onClick={() => onNavigate('settings')}
+              className="rounded-full bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            >
+              Configure Pairs
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-12 2xl:gap-6">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-5 2xl:p-6">
+          <div>
+            <span className="text-xs font-medium text-[#64748B]">Net Cashflow</span>
+            <p className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
               {mask(formatINR(netBalance))}
             </p>
             <p className="mt-1.5 text-xs font-medium text-emerald-700">
-              {mask(formatINR(totalSaved))} allocated to debt &amp; goals
+              {mask(formatINR(totalSaved))} allocated to savings &amp; debt
             </p>
           </div>
 
@@ -128,99 +131,36 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-5">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-[#0F172A]">Cashflow Pulse</h2>
-              <p className="text-xs text-[#64748B]">Hover any month to inspect</p>
-            </div>
-            <div className="text-right">
-              <span className="font-mono-num text-xs font-semibold text-emerald-700">
-                {hovered.month}: +{mask(formatINR(hovered.inc))}
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-4 2xl:p-6">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[#64748B]">Identity Coverage</span>
+            <ShieldCheck className="h-4 w-4 text-emerald-700" />
+          </div>
+          <div className="my-4 space-y-2.5">
+            <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+              <span className="text-xs font-medium text-[#0F172A]">Legal Pair Records</span>
+              <span className="font-mono-num text-sm font-semibold text-emerald-700">
+                {vaultItems.filter((v) => v.pairId === 'legal').length}
               </span>
-              <p className="font-mono-num text-[11px] text-amber-600">
-                Out: -{mask(formatINR(hovered.exp))}
-              </p>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+              <span className="text-xs font-medium text-[#0F172A]">Casual Pair Records</span>
+              <span className="font-mono-num text-sm font-semibold text-amber-700">
+                {vaultItems.filter((v) => v.pairId === 'casual').length}
+              </span>
             </div>
           </div>
-
-          <div className="mt-3">
-            <svg viewBox="0 0 400 130" className="h-32 w-full overflow-visible">
-              <defs>
-                <linearGradient id="incGradLight" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#059669" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#059669" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              <path d={areaInc} fill="url(#incGradLight)" />
-              <path
-                d={toPath(ptsInc)}
-                fill="none"
-                stroke="#059669"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <path
-                d={toPath(ptsExp)}
-                fill="none"
-                stroke="#D97706"
-                strokeWidth="2"
-                strokeDasharray="4 4"
-                strokeLinecap="round"
-              />
-
-              {MONTHLY_FLOW.map((m, i) => {
-                const [x, yInc] = ptsInc[i];
-                const isActive = hoveredIdx === i;
-                return (
-                  <g
-                    key={m.month}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredIdx(i)}
-                  >
-                    <rect x={x - 30} y={0} width={60} height={130} fill="transparent" />
-                    {isActive && (
-                      <line
-                        x1={x}
-                        y1={10}
-                        x2={x}
-                        y2={120}
-                        stroke="#CBD5E1"
-                        strokeWidth="1"
-                      />
-                    )}
-                    <circle
-                      cx={x}
-                      cy={yInc}
-                      r={isActive ? 5 : 3}
-                      fill={isActive ? '#059669' : '#FFFFFF'}
-                      stroke="#059669"
-                      strokeWidth="2"
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-            <div className="flex justify-between px-2 font-mono-num text-[10px] text-[#64748B]">
-              {MONTHLY_FLOW.map((m, i) => (
-                <span
-                  key={m.month}
-                  onMouseEnter={() => setHoveredIdx(i)}
-                  className={`cursor-pointer ${
-                    hoveredIdx === i ? 'text-[#0F172A] font-semibold' : ''
-                  }`}
-                >
-                  {m.month}
-                </span>
-              ))}
-            </div>
-          </div>
+          <button
+            onClick={() => onNavigate('vault')}
+            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            Open Identity Vault →
+          </button>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-3">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-2 lg:col-span-3 2xl:p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B]">300K Target</span>
+            <span className="text-xs font-medium text-[#64748B]">Savings Targets</span>
             <Target className="h-4 w-4 text-emerald-700" />
           </div>
 
@@ -265,13 +205,13 @@ export function DashboardView({
             onClick={() => onNavigate('goals')}
             className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
           >
-            Manage Milestones →
+            Manage Goals →
           </button>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-5">
+      <div className="grid gap-4 lg:grid-cols-12 2xl:gap-6">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-5 2xl:p-6">
           <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
             <h2 className="text-sm font-semibold text-[#0F172A]">Priority Identity Records</h2>
             <button
@@ -306,10 +246,21 @@ export function DashboardView({
                 <ChevronRight className="h-4 w-4 shrink-0 text-[#94A3B8]" />
               </button>
             ))}
+            {vaultItems.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-xs text-[#64748B]">No accounts or documents saved yet.</p>
+                <button
+                  onClick={() => onOpenQuickAdd('vault')}
+                  className="mt-2 text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  + Save your first record
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-7">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:col-span-7 2xl:p-6">
           <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
             <h2 className="text-sm font-semibold text-[#0F172A]">Recent Transactions</h2>
             <button
@@ -349,6 +300,17 @@ export function DashboardView({
                 </span>
               </button>
             ))}
+            {transactions.length === 0 && (
+              <div className="py-8 text-center">
+                <p className="text-xs text-[#64748B]">No transactions recorded yet.</p>
+                <button
+                  onClick={() => onOpenQuickAdd('transaction')}
+                  className="mt-2 text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  + Log your first entry
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
