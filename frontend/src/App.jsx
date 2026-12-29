@@ -454,11 +454,6 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:pb-8 2xl:p-10">
           <div className="mx-auto max-w-5xl 2xl:max-w-7xl">
-            {activeTab === 'overview' && (
-              <DashboardView
-                user={user}
-                pairs={pairs}
-                summary={summary}
                 activePairFilter={activePairFilter}
                 vaultItems={filteredVault}
                 transactions={filteredTx}
@@ -520,6 +515,7 @@ export default function App() {
                 goals={goals}
                 onUpdatePairs={handleUpdatePairs}
                 onLogout={handleLogout}
+              />
               />
             )}
           </div>

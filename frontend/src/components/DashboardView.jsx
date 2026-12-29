@@ -41,18 +41,6 @@ export function DashboardView({
   const goalPct =
     totalGoalTarget > 0 ? Math.min(100, Math.round((totalGoalSaved / totalGoalTarget) * 100)) : 0;
 
-  return (
-    <div className="space-y-5 sm:space-y-6 2xl:space-y-8">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <p className="font-mono-num text-[11px] uppercase tracking-wider text-emerald-700 2xl:text-xs">
-            Workspace // {activePairFilter === 'all' ? 'Unified View' : `${activePairFilter} Isolated`}
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl 2xl:text-4xl">
-            Welcome, {user?.name || 'User'}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => onOpenQuickAdd('transaction')}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
@@ -319,6 +307,7 @@ export function DashboardView({
                 </button>
               </div>
             )}
+
           </div>
         </div>
       </div>

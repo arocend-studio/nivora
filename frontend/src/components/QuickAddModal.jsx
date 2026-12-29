@@ -200,6 +200,7 @@ export function QuickAddModal({
               </div>
             )}
 
+
             <div>
               <label className="text-xs font-medium text-[#475569]">Identity Pair Used</label>
               <div className="mt-1 grid grid-cols-2 gap-2">
@@ -259,6 +260,7 @@ export function QuickAddModal({
                 className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono-num text-xs text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
               />
             </div>
+
 
             <div className="grid grid-cols-2 gap-3">
               <div>
