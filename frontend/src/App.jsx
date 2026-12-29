@@ -6,11 +6,15 @@ import {
   Check,
   Eye,
   EyeOff,
+  Bell,
   LayoutGrid,
   Landmark,
   ShieldCheck,
   ReceiptText,
   Target,
+  PiggyBank,
+  Repeat,
+  BarChart3,
   Settings,
 } from 'lucide-react';
 import { DEFAULT_PAIRS } from './utils/formatters';
@@ -22,7 +26,10 @@ import { DashboardView } from './components/DashboardView';
 import { AccountsView } from './components/AccountsView';
 import { VaultView } from './components/VaultView';
 import { LedgerView } from './components/LedgerView';
+import { BudgetsView } from './components/BudgetsView';
+import { SubscriptionsView } from './components/SubscriptionsView';
 import { GoalsView } from './components/GoalsView';
+import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { InspectorPanel } from './components/InspectorPanel';
 import { QuickAddModal } from './components/QuickAddModal';
@@ -41,8 +48,14 @@ export default function App() {
   const [vaultItems, setVaultItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [goals, setGoals] = useState([]);
+  const [budgets, setBudgets] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [calendarEvents, setCalendarEvents] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [report, setReport] = useState(null);
   const [summary, setSummary] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   const [inspectSelection, setInspectSelection] = useState(null);
   const [quickAddTab, setQuickAddTab] = useState(null);
@@ -50,9 +63,14 @@ export default function App() {
   const [copiedKey, setCopiedKey] = useState(null);
 
   const refreshAll = async (pairFilter = activePairFilter) => {
-    const [data, sum] = await Promise.all([
+    const [data, sum, bdgs, subs, cal, notifs, rep] = await Promise.all([
       api.getWorkspace(),
       api.getDashboardSummary(pairFilter),
+      api.getBudgets(),
+      api.getSubscriptions(),
+      api.getCalendar(),
+      api.getNotifications(),
+      api.getReportsSummary(),
     ]);
     setUser(data.user);
     setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
@@ -60,6 +78,11 @@ export default function App() {
     setVaultItems(data.vaultItems || []);
     setTransactions(data.transactions || []);
     setGoals(data.goals || []);
+    setBudgets(bdgs || []);
+    setSubscriptions(subs || []);
+    setCalendarEvents(cal || []);
+    setNotifications(notifs || []);
+    setReport(rep);
     setSummary(sum);
     if (!data.user.onboardingCompleted) {
       setShowOnboarding(true);
@@ -71,8 +94,16 @@ export default function App() {
     const token = getToken();
     if (!token) return;
     let cancelled = false;
-    Promise.all([api.getWorkspace(), api.getDashboardSummary('all')])
-      .then(([data, sum]) => {
+    Promise.all([
+      api.getWorkspace(),
+      api.getDashboardSummary('all'),
+      api.getBudgets(),
+      api.getSubscriptions(),
+      api.getCalendar(),
+      api.getNotifications(),
+      api.getReportsSummary(),
+    ])
+      .then(([data, sum, bdgs, subs, cal, notifs, rep]) => {
         if (cancelled) return;
         setUser(data.user);
         setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
@@ -80,6 +111,11 @@ export default function App() {
         setVaultItems(data.vaultItems || []);
         setTransactions(data.transactions || []);
         setGoals(data.goals || []);
+        setBudgets(bdgs || []);
+        setSubscriptions(subs || []);
+        setCalendarEvents(cal || []);
+        setNotifications(notifs || []);
+        setReport(rep);
         setSummary(sum);
         if (!data.user.onboardingCompleted) {
           setShowOnboarding(true);
@@ -192,6 +228,31 @@ export default function App() {
     await refreshAll();
   };
 
+  const handleCreateBudget = async (payload) => {
+    await api.createBudget(payload);
+    await refreshAll();
+  };
+
+  const handleDeleteBudget = async (id) => {
+    await api.deleteBudget(id);
+    await refreshAll();
+  };
+
+  const handleCreateSubscription = async (payload) => {
+    await api.createSubscription(payload);
+    await refreshAll();
+  };
+
+  const handleRecordSubPayment = async (id) => {
+    await api.recordSubscriptionPayment(id);
+    await refreshAll();
+  };
+
+  const handleDeleteSubscription = async (id) => {
+    await api.deleteSubscription(id);
+    await refreshAll();
+  };
+
   const handleUpdatePairs = async (updatedPairs) => {
     const saved = await api.updatePairs(updatedPairs);
     setPairs(saved);
@@ -216,6 +277,11 @@ export default function App() {
     setVaultItems([]);
     setTransactions([]);
     setGoals([]);
+    setBudgets([]);
+    setSubscriptions([]);
+    setCalendarEvents([]);
+    setNotifications([]);
+    setReport(null);
     setSummary(null);
     setInspectSelection(null);
     setActiveTab('overview');
@@ -252,7 +318,10 @@ export default function App() {
     { id: 'accounts', label: 'Accounts', icon: Landmark },
     { id: 'vault', label: 'Vault', icon: ShieldCheck },
     { id: 'ledger', label: 'Ledger', icon: ReceiptText },
+    { id: 'budgets', label: 'Budgets', icon: PiggyBank },
+    { id: 'subscriptions', label: 'Subscriptions', icon: Repeat },
     { id: 'goals', label: 'Goals', icon: Target },
+    { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -260,7 +329,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-[#F8F9FA] text-[#0F172A]">
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white px-4 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F172A] font-display text-xs font-bold text-white">
                 N
@@ -270,14 +339,14 @@ export default function App() {
               </span>
             </div>
 
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-0.5 overflow-x-auto md:flex">
               {navItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#0F172A] text-white'
                         : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
@@ -296,11 +365,52 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#64748B] hover:border-[#0F172A] hover:text-[#0F172A] cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Recall</span>
-              <kbd className="hidden rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono-num text-[10px] text-[#64748B] sm:inline">
+              <span className="hidden xl:inline">Recall</span>
+              <kbd className="hidden rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono-num text-[10px] text-[#64748B] xl:inline">
                 ^K
               </kbd>
             </button>
+
+            <div className="relative">
+              <button
+                onClick={() => setNotifOpen(!notifOpen)}
+                title="Notifications"
+                className="relative inline-flex items-center justify-center rounded-full border border-[#E2E8F0] bg-white p-1.5 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {notifications.length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-amber-600" />
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#E2E8F0] bg-white p-3 z-50">
+                  <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+                    <span className="text-xs font-semibold text-[#0F172A]">
+                      Alerts ({notifications.length})
+                    </span>
+                    <button
+                      onClick={() => setNotifOpen(false)}
+                      className="text-[11px] text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="mt-2 max-h-60 space-y-2 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-[#64748B]">All clear</p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div key={n.id} className="rounded-xl bg-[#F8FAFC] p-2.5 border border-[#E2E8F0]">
+                          <p className="text-xs font-semibold text-[#0F172A]">{n.title}</p>
+                          <p className="text-[11px] text-[#64748B]">{n.message}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={() => setPrivacyMode(!privacyMode)}
@@ -454,6 +564,11 @@ export default function App() {
 
         <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:pb-8 2xl:p-10">
           <div className="mx-auto max-w-5xl 2xl:max-w-7xl">
+            {activeTab === 'overview' && (
+              <DashboardView
+                user={user}
+                pairs={pairs}
+                summary={summary}
                 activePairFilter={activePairFilter}
                 vaultItems={filteredVault}
                 transactions={filteredTx}
@@ -498,12 +613,45 @@ export default function App() {
                 onImportCSV={handleImportCSV}
               />
             )}
+            {activeTab === 'budgets' && (
+              <BudgetsView
+                budgets={
+                  activePairFilter === 'all'
+                    ? budgets
+                    : budgets.filter((b) => b.pairId === 'all' || b.pairId === activePairFilter)
+                }
+                privacyMode={privacyMode}
+                onCreateBudget={handleCreateBudget}
+                onDeleteBudget={handleDeleteBudget}
+              />
+            )}
+            {activeTab === 'subscriptions' && (
+              <SubscriptionsView
+                subscriptions={
+                  activePairFilter === 'all'
+                    ? subscriptions
+                    : subscriptions.filter((s) => s.pairId === activePairFilter)
+                }
+                accounts={accounts}
+                privacyMode={privacyMode}
+                onCreateSubscription={handleCreateSubscription}
+                onRecordPayment={handleRecordSubPayment}
+                onDeleteSubscription={handleDeleteSubscription}
+              />
+            )}
             {activeTab === 'goals' && (
               <GoalsView
                 goals={goals}
                 privacyMode={privacyMode}
                 onContribute={handleContributeGoal}
                 onAddGoal={handleAddGoal}
+              />
+            )}
+            {activeTab === 'reports' && (
+              <ReportsView
+                report={report}
+                calendarEvents={calendarEvents}
+                privacyMode={privacyMode}
               />
             )}
             {activeTab === 'settings' && (
@@ -515,7 +663,6 @@ export default function App() {
                 goals={goals}
                 onUpdatePairs={handleUpdatePairs}
                 onLogout={handleLogout}
-              />
               />
             )}
           </div>
@@ -556,7 +703,7 @@ export default function App() {
           <Plus className="h-5 w-5" />
         </button>
 
-        {navItems.slice(2, 4).map((item) => {
+        {[navItems[2], navItems[7]].map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (

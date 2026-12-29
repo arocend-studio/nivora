@@ -29,6 +29,11 @@ class User(Base):
     vault_items = relationship("VaultItem", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     goals = relationship("Goal", back_populates="user", cascade="all, delete-orphan")
+    budgets = relationship("Budget", back_populates="user", cascade="all, delete-orphan")
+    subscriptions = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
+    investments = relationship("Investment", back_populates="user", cascade="all, delete-orphan")
+    liabilities = relationship("Liability", back_populates="user", cascade="all, delete-orphan")
+    documents = relationship("DocumentRecord", back_populates="user", cascade="all, delete-orphan")
 
 class Session(Base):
     __tablename__ = "sessions"
@@ -157,3 +162,85 @@ class Goal(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="goals")
+
+class Budget(Base):
+    __tablename__ = "budgets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="all", nullable=False)
+    category = Column(String(60), nullable=False)
+    period = Column(String(20), default="monthly", nullable=False)
+    limit_amount = Column(Numeric(14, 2), nullable=False)
+    alert_threshold_pct = Column(Integer, default=80, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="budgets")
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="casual", nullable=False)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="SET NULL"), nullable=True)
+    vault_id = Column(Integer, ForeignKey("vault_items.id", ondelete="SET NULL"), nullable=True)
+    name = Column(String(120), nullable=False)
+    amount = Column(Numeric(14, 2), nullable=False)
+    frequency = Column(String(20), default="monthly", nullable=False)
+    category = Column(String(60), default="Subscription", nullable=False)
+    next_renewal_date = Column(String(20), nullable=False)
+    trial_end_date = Column(String(20), nullable=True)
+    status = Column(String(20), default="active", nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="subscriptions")
+
+class Investment(Base):
+    __tablename__ = "investments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="legal", nullable=False)
+    name = Column(String(120), nullable=False)
+    asset_type = Column(String(30), default="mutual_fund", nullable=False)
+    quantity = Column(Numeric(14, 4), nullable=False)
+    avg_cost = Column(Numeric(14, 2), nullable=False)
+    current_price = Column(Numeric(14, 2), nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="investments")
+
+class Liability(Base):
+    __tablename__ = "liabilities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="legal", nullable=False)
+    name = Column(String(120), nullable=False)
+    principal = Column(Numeric(14, 2), nullable=False)
+    outstanding_balance = Column(Numeric(14, 2), nullable=False)
+    interest_rate = Column(Numeric(5, 2), default=Decimal("0.00"), nullable=False)
+    emi = Column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    due_day = Column(Integer, default=5, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="liabilities")
+
+class DocumentRecord(Base):
+    __tablename__ = "documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="legal", nullable=False)
+    vault_id = Column(Integer, ForeignKey("vault_items.id", ondelete="SET NULL"), nullable=True)
+    title = Column(String(160), nullable=False)
+    category = Column(String(40), default="Identity", nullable=False)
+    filename = Column(String(255), nullable=False)
+    mime_type = Column(String(80), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    storage_key = Column(String(255), unique=True, nullable=False)
+    expiry_date = Column(String(20), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="documents")

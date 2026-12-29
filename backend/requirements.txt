@@ -8,3 +8,4 @@ bcrypt
 argon2-cffi
 pytest
 httpx
+python-multipart

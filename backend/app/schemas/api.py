@@ -8,6 +8,12 @@ ImportanceType = Literal["critical", "normal"]
 AccountType = Literal["savings", "current", "cash", "wallet", "credit_card", "investment", "loan", "other"]
 AccountStatus = Literal["active", "archived", "closed"]
 GoalStatus = Literal["active", "paused", "completed"]
+BudgetPeriod = Literal["monthly", "weekly", "annual"]
+BudgetPairScope = Literal["all", "legal", "casual"]
+SubFrequency = Literal["monthly", "yearly", "weekly"]
+SubStatus = Literal["active", "paused", "cancelled"]
+AssetType = Literal["stock", "mutual_fund", "etf", "fd", "gold", "bond", "other"]
+DebtStrategy = Literal["avalanche", "snowball"]
 
 class RegisterRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -117,3 +123,56 @@ class OnboardingCompleteRequest(BaseModel):
     timezone: str = Field(default="Asia/Kolkata", max_length=64)
     pairs: Optional[List[PairUpdateItem]] = None
     initialAccount: Optional[AccountCreateRequest] = None
+
+class BudgetCreateRequest(BaseModel):
+    category: str = Field(min_length=1, max_length=60)
+    period: BudgetPeriod = "monthly"
+    pairId: BudgetPairScope = "all"
+    limitAmount: Decimal = Field(gt=Decimal("0.00"))
+    alertThresholdPct: int = Field(default=80, ge=10, le=100)
+
+class BudgetUpdateRequest(BaseModel):
+    limitAmount: Optional[Decimal] = Field(default=None, gt=Decimal("0.00"))
+    alertThresholdPct: Optional[int] = Field(default=None, ge=10, le=100)
+
+class SubscriptionCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    amount: Decimal = Field(gt=Decimal("0.00"))
+    frequency: SubFrequency = "monthly"
+    category: str = Field(default="Subscription", max_length=60)
+    pairId: PairIdType = "casual"
+    nextRenewalDate: str = Field(min_length=4, max_length=20)
+    trialEndDate: Optional[str] = Field(default=None, max_length=20)
+    accountId: Optional[int] = None
+    vaultId: Optional[int] = None
+
+class SubscriptionUpdateRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    amount: Optional[Decimal] = Field(default=None, gt=Decimal("0.00"))
+    frequency: Optional[SubFrequency] = None
+    nextRenewalDate: Optional[str] = Field(default=None, max_length=20)
+    status: Optional[SubStatus] = None
+
+class InvestmentCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    assetType: AssetType = "mutual_fund"
+    pairId: PairIdType = "legal"
+    quantity: Decimal = Field(gt=Decimal("0"))
+    avgCost: Decimal = Field(ge=Decimal("0"))
+    currentPrice: Decimal = Field(ge=Decimal("0"))
+
+class LiabilityCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    pairId: PairIdType = "legal"
+    principal: Decimal = Field(gt=Decimal("0"))
+    outstandingBalance: Decimal = Field(ge=Decimal("0"))
+    interestRate: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"), le=Decimal("100.00"))
+    emi: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+    dueDay: int = Field(default=5, ge=1, le=31)
+
+class DebtSimulateRequest(BaseModel):
+    strategy: DebtStrategy = "avalanche"
+    extraMonthlyPayment: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
+
+class IntelligenceAskRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=300)

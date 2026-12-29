@@ -229,4 +229,5 @@ dist-ssr/
 .DS_Store
 .env*
 *.db
+private_docs/
 

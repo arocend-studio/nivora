@@ -92,4 +92,64 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ amount, sourceAccountId }),
     }),
+  getBudgets: () => request('/api/v1/budgets'),
+  createBudget: (payload) =>
+    request('/api/v1/budgets', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteBudget: (id) => request(`/api/v1/budgets/${id}`, { method: 'DELETE' }),
+  getSubscriptions: () => request('/api/v1/subscriptions'),
+  createSubscription: (payload) =>
+    request('/api/v1/subscriptions', { method: 'POST', body: JSON.stringify(payload) }),
+  updateSubscription: (id, payload) =>
+    request(`/api/v1/subscriptions/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteSubscription: (id) => request(`/api/v1/subscriptions/${id}`, { method: 'DELETE' }),
+  recordSubscriptionPayment: (id) =>
+    request(`/api/v1/subscriptions/${id}/record-payment`, { method: 'POST' }),
+  getCalendar: () => request('/api/v1/calendar'),
+  getNotifications: () => request('/api/v1/notifications'),
+  getReportsSummary: () => request('/api/v1/reports/summary'),
+  getInvestments: () => request('/api/v1/investments'),
+  createInvestment: (payload) =>
+    request('/api/v1/investments', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteInvestment: (id) => request(`/api/v1/investments/${id}`, { method: 'DELETE' }),
+  getLiabilities: () => request('/api/v1/liabilities'),
+  createLiability: (payload) =>
+    request('/api/v1/liabilities', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteLiability: (id) => request(`/api/v1/liabilities/${id}`, { method: 'DELETE' }),
+  simulateDebt: (payload) =>
+    request('/api/v1/liabilities/simulate', { method: 'POST', body: JSON.stringify(payload) }),
+  getDocuments: () => request('/api/v1/documents'),
+  uploadDocument: async (formData) => {
+    const token = getToken();
+    const res = await fetch(`${API_BASE}/api/v1/documents`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+      body: formData,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+    return data;
+  },
+  downloadDocument: async (id, filename) => {
+    const token = getToken();
+    const res = await fetch(`${API_BASE}/api/v1/documents/${id}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error('Download failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  deleteDocument: (id) => request(`/api/v1/documents/${id}`, { method: 'DELETE' }),
+  getIntelligenceOverview: () => request('/api/v1/intelligence/overview'),
+  askIntelligence: (question) =>
+    request('/api/v1/intelligence/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    }),
 };
