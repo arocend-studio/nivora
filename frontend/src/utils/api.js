@@ -152,4 +152,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ question }),
     }),
+  setupMfa: () => request('/api/v1/auth/mfa/setup', { method: 'POST' }),
+  enableMfa: (code) =>
+    request('/api/v1/auth/mfa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  disableMfa: (code) =>
+    request('/api/v1/auth/mfa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  getAuditLogs: () => request('/api/v1/auth/audit-logs'),
+  deleteUserAccount: (password) =>
+    request('/api/v1/auth/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    }),
 };

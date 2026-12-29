@@ -257,6 +257,12 @@ export default function App() {
     await refreshAll();
   };
 
+  const handleUpdateVaultItem = async (id, payload) => {
+    const updated = await api.updateVault(id, payload);
+    setInspectSelection((prev) => (prev?.kind === 'vault' ? { kind: 'vault', data: updated } : prev));
+    await refreshAll();
+  };
+
   const handleAddGoal = async (newGoal) => {
     await api.createGoal(newGoal);
     await refreshAll();
@@ -294,6 +300,11 @@ export default function App() {
 
   const handleRecordSubPayment = async (id) => {
     await api.recordSubscriptionPayment(id);
+    await refreshAll();
+  };
+
+  const handleUpdateSubscription = async (id, payload) => {
+    await api.updateSubscription(id, payload);
     await refreshAll();
   };
 
@@ -723,6 +734,7 @@ export default function App() {
                 privacyMode={privacyMode}
                 onCreateSubscription={handleCreateSubscription}
                 onRecordPayment={handleRecordSubPayment}
+                onUpdateSubscription={handleUpdateSubscription}
                 onDeleteSubscription={handleDeleteSubscription}
               />
             )}
@@ -795,6 +807,7 @@ export default function App() {
           vaultItems={vaultItems}
           privacyMode={privacyMode}
           onClose={() => setInspectSelection(null)}
+          onUpdateVault={handleUpdateVaultItem}
           onDeleteItem={handleDeleteItem}
         />
       </div>
@@ -866,6 +879,9 @@ export default function App() {
           vaultItems={vaultItems}
           transactions={transactions}
           onClose={() => setSearchOpen(false)}
+          onNavigate={(tab) => setActiveTab(tab)}
+          onSelectPair={(pairId) => setActivePairFilter(pairId)}
+          onOpenQuickAdd={(tab) => setQuickAddTab(tab)}
         />
       )}
     </div>

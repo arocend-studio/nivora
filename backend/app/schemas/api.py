@@ -23,6 +23,13 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+    mfaCode: Optional[str] = None
+
+class MfaVerifyRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+class AccountDeleteRequest(BaseModel):
+    password: str
 
 class PasswordResetRequest(BaseModel):
     email: EmailStr

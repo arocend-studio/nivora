@@ -141,6 +141,7 @@ def get_workspace_data(db: Session, user: User) -> dict:
             "id": user.id,
             "name": user.name,
             "email": user.email,
+            "mfaEnabled": user.mfa_enabled,
             "onboardingCompleted": user.onboarding_completed,
             "currency": user.currency,
             "timezone": user.timezone,

@@ -127,6 +127,7 @@ export function LandingPage({ onOpenAuth }) {
   const [recallQuery, setRecallQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [legalModal, setLegalModal] = useState(null);
 
   const cardDetails = {
     legal: {
@@ -180,6 +181,7 @@ export function LandingPage({ onOpenAuth }) {
           <nav className="hidden items-center gap-8 text-xs font-medium text-[#475569] md:flex">
             <a href="#interactive" className="hover:text-[#0F172A] transition-colors">How It Works</a>
             <a href="#features" className="hover:text-[#0F172A] transition-colors">Features</a>
+            <a href="#pricing" className="hover:text-[#0F172A] transition-colors">Plans</a>
             <a href="#security" className="hover:text-[#0F172A] transition-colors">Security</a>
             <a href="#faq" className="hover:text-[#0F172A] transition-colors">FAQ</a>
           </nav>
@@ -214,6 +216,7 @@ export function LandingPage({ onOpenAuth }) {
             <div className="flex flex-col gap-2.5 text-sm font-medium text-[#475569]">
               <a href="#interactive" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
               <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
+              <a href="#pricing" onClick={() => setMobileMenuOpen(false)}>Plans</a>
               <a href="#security" onClick={() => setMobileMenuOpen(false)}>Security</a>
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
             </div>
@@ -577,6 +580,79 @@ export function LandingPage({ onOpenAuth }) {
         </div>
       </section>
 
+      <section id="pricing" className="border-t border-[#E2E8F0] bg-white py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 2xl:max-w-7xl">
+          <div className="text-center">
+            <p className="font-mono-num text-[11px] uppercase tracking-wider text-emerald-700">
+              Transparent Tiers
+            </p>
+            <h2 className="mt-1 font-display text-3xl font-bold text-[#0F172A]">
+              Core security &amp; data portability are always free.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                name: 'Free',
+                price: '₹0',
+                desc: 'Complete personal finance & dual-identity vault.',
+                items: ['Legal & Casual Pairs', '3-Bucket Ledger & CSV', 'Identity Vault & Recall', 'JSON Backup & 2FA'],
+                cta: 'Start Free',
+              },
+              {
+                name: 'Plus',
+                price: '₹0',
+                desc: 'Unlocked free during early access.',
+                items: ['Category Budgets & Alerts', 'Subscription Tracker', 'Net Worth & Investments', 'Financial Calendar'],
+                cta: 'Get Plus Free',
+              },
+              {
+                name: 'Intelligence',
+                price: '₹0',
+                desc: 'Local health & anomaly engine included.',
+                items: ['Financial Health Score', 'Cash-Flow Forecast', 'Anomaly Detection', 'Natural-Language Q&A'],
+                cta: 'Try Intelligence',
+              },
+              {
+                name: 'Family',
+                price: 'Roadmap',
+                desc: 'Shared household budgets with private vaults.',
+                items: ['Shared Household Goals', 'Role-Based Permissions', 'Private Vault Isolation', 'Multi-Member Ledger'],
+                cta: 'Join Waitlist',
+              },
+            ].map((tier) => (
+              <div
+                key={tier.name}
+                className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5"
+              >
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="font-display text-lg font-bold text-[#0F172A]">{tier.name}</h3>
+                    <span className="font-mono-num text-sm font-bold text-emerald-700">{tier.price}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#64748B]">{tier.desc}</p>
+                  <ul className="mt-4 space-y-2 text-xs text-[#334155]">
+                    {tier.items.map((f) => (
+                      <li key={f} className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <button
+                  onClick={() => onOpenAuth('signup')}
+                  className="mt-5 w-full rounded-xl border border-[#CBD5E1] bg-white py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#0F172A] hover:text-white cursor-pointer"
+                >
+                  {tier.cta}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="faq" className="border-t border-[#E2E8F0] bg-[#F8F9FA] py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <h2 className="text-center font-display text-3xl font-bold text-[#0F172A]">
@@ -641,7 +717,16 @@ export function LandingPage({ onOpenAuth }) {
       <footer className="border-t border-[#E2E8F0] bg-white py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#64748B] sm:flex-row sm:px-6 2xl:max-w-7xl">
           <span>Nivora — Know your money. Know your identity. Know where everything is connected.</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <button onClick={() => setLegalModal('privacy')} className="hover:text-[#0F172A] cursor-pointer">
+              Privacy Policy
+            </button>
+            <button onClick={() => setLegalModal('terms')} className="hover:text-[#0F172A] cursor-pointer">
+              Terms &amp; Conditions
+            </button>
+            <button onClick={() => setLegalModal('contact')} className="hover:text-[#0F172A] cursor-pointer">
+              Contact &amp; Support
+            </button>
             <button onClick={() => onOpenAuth('login')} className="hover:text-[#0F172A] cursor-pointer">
               Sign In
             </button>
@@ -651,6 +736,60 @@ export function LandingPage({ onOpenAuth }) {
           </div>
         </div>
       </footer>
+
+      {legalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/35 px-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-6">
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
+              <h3 className="font-display text-lg font-bold text-[#0F172A]">
+                {legalModal === 'privacy'
+                  ? 'Privacy Policy'
+                  : legalModal === 'terms'
+                  ? 'Terms & Conditions'
+                  : 'Contact & Support'}
+              </h3>
+              <button
+                onClick={() => setLegalModal(null)}
+                className="rounded-lg p-1 text-[#64748B] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#475569]">
+              {legalModal === 'privacy' && (
+                <>
+                  <p>
+                    Nivora stores your financial ledger, identity pairs, and documents strictly scoped to your authenticated user account.
+                  </p>
+                  <p>
+                    We never ask for or store raw banking passwords, UPI PINs, or OTPs. You can export all data as JSON/CSV or permanently delete your account anytime from Settings.
+                  </p>
+                </>
+              )}
+              {legalModal === 'terms' && (
+                <>
+                  <p>
+                    Nivora is a personal financial organization and digital identity vault tool. Financial health scores and forecasts are informational estimates, not regulated investment or credit advice.
+                  </p>
+                  <p>
+                    You retain full ownership of all uploaded documents and financial records.
+                  </p>
+                </>
+              )}
+              {legalModal === 'contact' && (
+                <>
+                  <p>
+                    Need help with Nivora Web or Android? Reach out via your workspace Settings or open an issue on the project repository.
+                  </p>
+                  <p className="font-mono-num text-[#0F172A]">
+                    Support Email: support@nivora.app
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

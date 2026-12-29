@@ -6,8 +6,10 @@ from app.core.security import check_rate_limit
 from app.database import get_db
 from app.models import User
 from app.schemas.api import (
+    AccountDeleteRequest,
     ChangePasswordRequest,
     LoginRequest,
+    MfaVerifyRequest,
     PasswordResetConfirmRequest,
     PasswordResetRequest,
     RegisterRequest,
@@ -64,7 +66,7 @@ def login(
     ip = request.client.host if request.client else ""
     check_rate_limit(f"login:{ip}", limit=15, window_seconds=60)
     ua = request.headers.get("user-agent", "")
-    result = auth_service.login_user(db, payload.email, payload.password, ua, ip)
+    result = auth_service.login_user(db, payload.email, payload.password, ua, ip, payload.mfaCode)
     _set_auth_cookies(response, result["token"], result["refreshToken"])
     return {"token": result["token"], "user": result["user"]}
 
@@ -93,7 +95,59 @@ def logout(
 @router.get("/me")
 def me(auth_ctx: tuple[User, int | None] = Depends(get_current_auth)):
     user, _ = auth_ctx
-    return {"id": user.id, "name": user.name, "email": user.email}
+    return {"id": user.id, "name": user.name, "email": user.email, "mfaEnabled": user.mfa_enabled}
+
+@router.post("/mfa/setup")
+def mfa_setup(
+    auth_ctx: tuple[User, int | None] = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    user, _ = auth_ctx
+    return auth_service.setup_mfa(db, user)
+
+@router.post("/mfa/enable")
+def mfa_enable(
+    payload: MfaVerifyRequest,
+    request: Request,
+    auth_ctx: tuple[User, int | None] = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    user, _ = auth_ctx
+    ip = request.client.host if request.client else ""
+    auth_service.enable_mfa(db, user, payload.code, ip)
+    return {"mfaEnabled": True}
+
+@router.post("/mfa/disable")
+def mfa_disable(
+    payload: MfaVerifyRequest,
+    request: Request,
+    auth_ctx: tuple[User, int | None] = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    user, _ = auth_ctx
+    ip = request.client.host if request.client else ""
+    auth_service.disable_mfa(db, user, payload.code, ip)
+    return {"mfaEnabled": False}
+
+@router.get("/audit-logs")
+def audit_logs(
+    auth_ctx: tuple[User, int | None] = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    user, _ = auth_ctx
+    return auth_service.list_audit_logs(db, user.id)
+
+@router.delete("/account")
+def delete_account(
+    payload: AccountDeleteRequest,
+    response: Response,
+    auth_ctx: tuple[User, int | None] = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    user, _ = auth_ctx
+    auth_service.delete_user_account(db, user, payload.password)
+    _clear_auth_cookies(response)
+    return {"status": "account_deleted"}
 
 @router.get("/sessions")
 def list_sessions(

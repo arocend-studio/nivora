@@ -1,9 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Copy, Check } from 'lucide-react';
+import { Search, X, Copy, Check, ArrowRight } from 'lucide-react';
 import { PairBadge } from './PairBadge';
 import { formatINR } from '../utils/formatters';
 
-export function CommandSearchModal({ pairs, vaultItems, transactions, onClose }) {
+export function CommandSearchModal({
+  pairs,
+  vaultItems,
+  transactions,
+  onClose,
+  onNavigate,
+  onSelectPair,
+  onOpenQuickAdd,
+}) {
   const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
@@ -16,6 +24,16 @@ export function CommandSearchModal({ pairs, vaultItems, transactions, onClose })
   }, [onClose]);
 
   const q = query.trim().toLowerCase();
+
+  const commands = [
+    { id: 'cmd-expense', label: 'Add Expense / Transaction', run: () => onOpenQuickAdd?.('transaction') },
+    { id: 'cmd-vault-add', label: 'Add Identity Vault Record', run: () => onOpenQuickAdd?.('vault') },
+    { id: 'cmd-vault', label: 'Open Identity Vault', run: () => onNavigate?.('vault') },
+    { id: 'cmd-legal', label: 'Switch to Legal Pair', run: () => onSelectPair?.('legal') },
+    { id: 'cmd-casual', label: 'Switch to Casual Pair', run: () => onSelectPair?.('casual') },
+    { id: 'cmd-subs', label: 'Open Subscriptions & Renewals', run: () => onNavigate?.('subscriptions') },
+    { id: 'cmd-reports', label: 'Open Financial Reports', run: () => onNavigate?.('reports') },
+  ].filter((c) => !q || c.label.toLowerCase().includes(q));
 
   const matchingVault = vaultItems.filter(
     (v) =>
@@ -58,6 +76,29 @@ export function CommandSearchModal({ pairs, vaultItems, transactions, onClose })
         </div>
 
         <div className="max-h-96 overflow-y-auto p-3 space-y-4">
+          {commands.length > 0 && (
+            <div>
+              <p className="px-2 font-mono-num text-[10px] uppercase tracking-wider text-[#94A3B8]">
+                Quick Commands ({commands.length})
+              </p>
+              <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
+                {commands.map((cmd) => (
+                  <button
+                    key={cmd.id}
+                    onClick={() => {
+                      cmd.run();
+                      onClose();
+                    }}
+                    className="flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+                  >
+                    <span>{cmd.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#64748B]" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <p className="px-2 font-mono-num text-[10px] uppercase tracking-wider text-[#94A3B8]">
               Identity Vault ({matchingVault.length})

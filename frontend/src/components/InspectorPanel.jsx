@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, Calendar, Trash2 } from 'lucide-react';
+import { X, Copy, Check, Calendar, Trash2, Pencil } from 'lucide-react';
 import { PairBadge } from './PairBadge';
 import { formatINR } from '../utils/formatters';
 
@@ -9,13 +9,21 @@ export function InspectorPanel({
   vaultItems,
   privacyMode,
   onClose,
+  onUpdateVault,
   onDeleteItem,
 }) {
   const [copied, setCopied] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editHint, setEditHint] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editRenewal, setEditRenewal] = useState('');
+
   if (!selection) return null;
 
   const isVault = selection.kind === 'vault';
   const item = selection.data;
+  const editing = isVault && editingId === item.id;
   const pair = pairs.find((p) => p.id === item.pairId);
   const linkedVault =
     !isVault && item.vaultId ? vaultItems.find((v) => v.id === item.vaultId) : null;
@@ -67,13 +75,29 @@ export function InspectorPanel({
             </div>
           )}
 
-          {isVault && (
+          {isVault && !editing && (
             <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-              <div>
+              <div className="flex items-center justify-between">
                 <span className="font-mono-num text-[10px] uppercase tracking-wider text-[#64748B]">
                   IDENTIFIER / HINT
                 </span>
-                <p className="mt-0.5 font-mono-num text-xs font-medium text-[#0F172A]">
+                {onUpdateVault && (
+                  <button
+                    onClick={() => {
+                      setEditTitle(item.title || '');
+                      setEditHint(item.identifierHint || '');
+                      setEditNotes(item.notes || '');
+                      setEditRenewal(item.renewalDate || '');
+                      setEditingId(item.id);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 hover:underline cursor-pointer"
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </button>
+                )}
+              </div>
+              <div>
+                <p className="font-mono-num text-xs font-medium text-[#0F172A]">
                   {privacyMode ? '••••••••••••' : item.identifierHint}
                 </p>
               </div>
@@ -92,6 +116,73 @@ export function InspectorPanel({
                 </div>
               )}
             </div>
+          )}
+
+          {isVault && editing && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await onUpdateVault(item.id, {
+                  title: editTitle.trim(),
+                  identifierHint: editHint.trim(),
+                  notes: editNotes.trim(),
+                  renewalDate: editRenewal.trim() || null,
+                });
+                setEditingId(null);
+              }}
+              className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+            >
+              <div>
+                <label className="text-[10px] font-medium uppercase text-[#64748B]">Title</label>
+                <input
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#0F172A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium uppercase text-[#64748B]">Identifier Hint</label>
+                <input
+                  value={editHint}
+                  onChange={(e) => setEditHint(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 font-mono-num text-xs focus:border-[#0F172A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium uppercase text-[#64748B]">Renewal Date</label>
+                <input
+                  type="date"
+                  value={editRenewal}
+                  onChange={(e) => setEditRenewal(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 font-mono-num text-xs focus:border-[#0F172A] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-medium uppercase text-[#64748B]">Notes</label>
+                <textarea
+                  rows={2}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="mt-0.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs focus:border-[#0F172A] focus:outline-none"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#475569] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           )}
 
           {linkedVault && (

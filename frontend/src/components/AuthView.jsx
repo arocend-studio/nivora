@@ -6,6 +6,8 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -31,12 +33,21 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
       const res =
         mode === 'signup'
           ? await api.register({ name: name.trim(), email: email.trim(), password })
-          : await api.login({ email: email.trim(), password });
+          : await api.login({
+              email: email.trim(),
+              password,
+              ...(mfaRequired && mfaCode.trim() ? { mfaCode: mfaCode.trim() } : {}),
+            });
 
       setToken(res.token);
       await onAuthSuccess(res.user);
     } catch (err) {
-      setError(err.message || 'Authentication failed');
+      if (err.message === 'MFA_REQUIRED') {
+        setMfaRequired(true);
+        setError('Enter your 6-digit authenticator code or recovery code to continue.');
+      } else {
+        setError(err.message || 'Authentication failed');
+      }
     } finally {
       setLoading(false);
     }
@@ -147,6 +158,8 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
                         type="button"
                         onClick={() => {
                           setError('');
+                          setMfaRequired(false);
+                          setMfaCode('');
                           onSwitchMode('forgot');
                         }}
                         className="text-[11px] font-medium text-emerald-700 hover:underline cursor-pointer"
@@ -163,6 +176,22 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimum 8 characters"
                     className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 font-mono-num text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {mode === 'login' && mfaRequired && (
+                <div>
+                  <label className="text-xs font-medium text-[#475569]">
+                    Authenticator / Recovery Code
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    placeholder="6-digit TOTP or recovery code"
+                    className="mt-1 w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-3.5 py-2.5 font-mono-num text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
                   />
                 </div>
               )}

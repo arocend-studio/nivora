@@ -1,3 +1,5 @@
+import json
+import shutil
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -5,13 +7,17 @@ from app.config import REFRESH_TOKEN_EXPIRE_DAYS, RESET_TOKEN_EXPIRE_MINUTES
 from app.core.security import (
     create_access_token,
     generate_opaque_token,
+    generate_totp_secret,
+    get_totp_uri,
     hash_password,
     hash_token,
     needs_rehash,
     verify_password,
+    verify_totp,
 )
-from app.models import IdentityPair, PasswordResetToken, User, UserSession
+from app.models import AuditLog, IdentityPair, PasswordResetToken, User, UserSession
 from app.services.audit_service import record_audit
+from app.services.wealth_service import PRIVATE_DOCS_ROOT
 
 def _create_session_tokens(
     db: Session,
@@ -91,6 +97,7 @@ def login_user(
     password: str,
     user_agent: str = "",
     ip_address: str = "",
+    mfa_code: str | None = None,
 ) -> dict:
     norm_email = email.lower().strip()
     user = db.query(User).filter(User.email == norm_email).first()
@@ -99,6 +106,19 @@ def login_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    if user.mfa_enabled:
+        if not mfa_code:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MFA_REQUIRED")
+        valid_totp = bool(user.mfa_secret and verify_totp(user.mfa_secret, mfa_code))
+        if not valid_totp:
+            codes = json.loads(user.recovery_codes_json or "[]")
+            code_hash = hash_token(mfa_code.strip())
+            if code_hash in codes:
+                codes.remove(code_hash)
+                user.recovery_codes_json = json.dumps(codes)
+            else:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid MFA code")
 
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
@@ -238,4 +258,60 @@ def confirm_password_reset(db: Session, raw_token: str, new_password: str, ip_ad
         {"revoked_at": now}
     )
     record_audit(db, user.id, "auth.reset_confirmed", "user", str(user.id), ip_address)
+    db.commit()
+
+def setup_mfa(db: Session, user: User) -> dict:
+    secret = generate_totp_secret()
+    raw_codes = [generate_opaque_token()[:10].upper() for _ in range(6)]
+    user.mfa_secret = secret
+    user.recovery_codes_json = json.dumps([hash_token(c) for c in raw_codes])
+    db.commit()
+    return {
+        "secret": secret,
+        "otpauthUri": get_totp_uri(secret, user.email),
+        "recoveryCodes": raw_codes,
+    }
+
+def enable_mfa(db: Session, user: User, code: str, ip_address: str = "") -> None:
+    if not user.mfa_secret or not verify_totp(user.mfa_secret, code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid TOTP code")
+    user.mfa_enabled = True
+    record_audit(db, user.id, "auth.mfa_enabled", "user", str(user.id), ip_address)
+    db.commit()
+
+def disable_mfa(db: Session, user: User, code: str, ip_address: str = "") -> None:
+    if user.mfa_enabled and user.mfa_secret and not verify_totp(user.mfa_secret, code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid TOTP code")
+    user.mfa_enabled = False
+    user.mfa_secret = None
+    user.recovery_codes_json = "[]"
+    record_audit(db, user.id, "auth.mfa_disabled", "user", str(user.id), ip_address)
+    db.commit()
+
+def list_audit_logs(db: Session, user_id: int) -> list[dict]:
+    rows = (
+        db.query(AuditLog)
+        .filter(AuditLog.user_id == user_id)
+        .order_by(AuditLog.id.desc())
+        .limit(25)
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "action": r.action,
+            "resourceType": r.resource_type,
+            "ipAddress": r.ip_address,
+            "createdAt": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+def delete_user_account(db: Session, user: User, password: str) -> None:
+    if not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect password")
+    user_docs = PRIVATE_DOCS_ROOT / str(user.id)
+    if user_docs.exists():
+        shutil.rmtree(user_docs, ignore_errors=True)
+    db.delete(user)
     db.commit()

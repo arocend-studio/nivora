@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, X, Calendar, CheckCircle2, Trash2 } from 'lucide-react';
+import { Plus, X, Calendar, CheckCircle2, Trash2, Pause, Play } from 'lucide-react';
 import { formatINR } from '../utils/formatters';
 import { PairBadge } from './PairBadge';
 
@@ -9,6 +9,7 @@ export function SubscriptionsView({
   privacyMode,
   onCreateSubscription,
   onRecordPayment,
+  onUpdateSubscription,
   onDeleteSubscription,
 }) {
   const [creating, setCreating] = useState(false);
@@ -164,13 +165,43 @@ export function SubscriptionsView({
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <PairBadge pairId={sub.pairId} size="xs" />
-                  <button
-                    onClick={() => onDeleteSubscription(sub.id)}
-                    className="text-[#94A3B8] hover:text-rose-700 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <PairBadge pairId={sub.pairId} size="xs" />
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono-num text-[10px] font-medium capitalize ${
+                        sub.status === 'active'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {sub.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {onUpdateSubscription && sub.status !== 'cancelled' && (
+                      <button
+                        onClick={() =>
+                          onUpdateSubscription(sub.id, {
+                            status: sub.status === 'active' ? 'paused' : 'active',
+                          })
+                        }
+                        title={sub.status === 'active' ? 'Pause subscription' : 'Resume subscription'}
+                        className="rounded-lg border border-[#E2E8F0] p-1 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                      >
+                        {sub.status === 'active' ? (
+                          <Pause className="h-3 w-3" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => onDeleteSubscription(sub.id)}
+                      className="text-[#94A3B8] hover:text-rose-700 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <h3 className="mt-3 font-display text-xl font-semibold text-[#0F172A]">
