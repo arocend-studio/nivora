@@ -14,7 +14,15 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
     e.preventDefault();
     setError('');
     if (mode === 'forgot') {
-      setResetSent(true);
+      setLoading(true);
+      try {
+        await api.requestPasswordReset(email.trim());
+        setResetSent(true);
+      } catch (err) {
+        setError(err.message || 'Unable to process request');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -150,10 +158,10 @@ export function AuthView({ mode, onSwitchMode, onBackPublic, onAuthSuccess }) {
                   <input
                     required
                     type="password"
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
+                    placeholder="Minimum 8 characters"
                     className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 font-mono-num text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
                   />
                 </div>

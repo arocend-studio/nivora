@@ -1,6 +1,10 @@
 fastapi
 uvicorn[standard]
 sqlalchemy
+alembic
 pydantic[email]
 pyjwt
 bcrypt
+argon2-cffi
+pytest
+httpx

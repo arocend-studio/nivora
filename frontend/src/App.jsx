@@ -171,7 +171,12 @@ export default function App() {
     setPairs(saved);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* ignore network errors on logout */
+    }
     clearToken();
     setUser(null);
     setPairs(DEFAULT_PAIRS);
