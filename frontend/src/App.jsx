@@ -15,10 +15,14 @@ import {
   PiggyBank,
   Repeat,
   BarChart3,
+  TrendingUp,
+  FileText,
+  Sparkles,
   Settings,
 } from 'lucide-react';
 import { DEFAULT_PAIRS } from './utils/formatters';
 import { api, clearToken, getToken } from './utils/api';
+import { initNativeShell } from './utils/native';
 import { LandingPage } from './components/LandingPage';
 import { AuthView } from './components/AuthView';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -30,6 +34,9 @@ import { BudgetsView } from './components/BudgetsView';
 import { SubscriptionsView } from './components/SubscriptionsView';
 import { GoalsView } from './components/GoalsView';
 import { ReportsView } from './components/ReportsView';
+import { WealthView } from './components/WealthView';
+import { DocumentsView } from './components/DocumentsView';
+import { IntelligenceView } from './components/IntelligenceView';
 import { SettingsView } from './components/SettingsView';
 import { InspectorPanel } from './components/InspectorPanel';
 import { QuickAddModal } from './components/QuickAddModal';
@@ -53,6 +60,10 @@ export default function App() {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [report, setReport] = useState(null);
+  const [investments, setInvestments] = useState([]);
+  const [liabilities, setLiabilities] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [intelligence, setIntelligence] = useState(null);
   const [summary, setSummary] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -63,7 +74,7 @@ export default function App() {
   const [copiedKey, setCopiedKey] = useState(null);
 
   const refreshAll = async (pairFilter = activePairFilter) => {
-    const [data, sum, bdgs, subs, cal, notifs, rep] = await Promise.all([
+    const [data, sum, bdgs, subs, cal, notifs, rep, invs, liabs, docs, intel] = await Promise.all([
       api.getWorkspace(),
       api.getDashboardSummary(pairFilter),
       api.getBudgets(),
@@ -71,6 +82,10 @@ export default function App() {
       api.getCalendar(),
       api.getNotifications(),
       api.getReportsSummary(),
+      api.getInvestments(),
+      api.getLiabilities(),
+      api.getDocuments(),
+      api.getIntelligenceOverview(),
     ]);
     setUser(data.user);
     setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
@@ -83,6 +98,10 @@ export default function App() {
     setCalendarEvents(cal || []);
     setNotifications(notifs || []);
     setReport(rep);
+    setInvestments(invs || []);
+    setLiabilities(liabs || []);
+    setDocuments(docs || []);
+    setIntelligence(intel);
     setSummary(sum);
     if (!data.user.onboardingCompleted) {
       setShowOnboarding(true);
@@ -102,8 +121,12 @@ export default function App() {
       api.getCalendar(),
       api.getNotifications(),
       api.getReportsSummary(),
+      api.getInvestments(),
+      api.getLiabilities(),
+      api.getDocuments(),
+      api.getIntelligenceOverview(),
     ])
-      .then(([data, sum, bdgs, subs, cal, notifs, rep]) => {
+      .then(([data, sum, bdgs, subs, cal, notifs, rep, invs, liabs, docs, intel]) => {
         if (cancelled) return;
         setUser(data.user);
         setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
@@ -116,6 +139,10 @@ export default function App() {
         setCalendarEvents(cal || []);
         setNotifications(notifs || []);
         setReport(rep);
+        setInvestments(invs || []);
+        setLiabilities(liabs || []);
+        setDocuments(docs || []);
+        setIntelligence(intel);
         setSummary(sum);
         if (!data.user.onboardingCompleted) {
           setShowOnboarding(true);
@@ -154,6 +181,28 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [surface, user]);
+
+  useEffect(() => {
+    return initNativeShell(() => {
+      if (searchOpen) {
+        setSearchOpen(false);
+        return true;
+      }
+      if (quickAddTab) {
+        setQuickAddTab(null);
+        return true;
+      }
+      if (inspectSelection) {
+        setInspectSelection(null);
+        return true;
+      }
+      if (notifOpen) {
+        setNotifOpen(false);
+        return true;
+      }
+      return false;
+    });
+  }, [searchOpen, quickAddTab, inspectSelection, notifOpen]);
 
   const filteredVault =
     activePairFilter === 'all'
@@ -253,6 +302,40 @@ export default function App() {
     await refreshAll();
   };
 
+  const handleCreateInvestment = async (payload) => {
+    await api.createInvestment(payload);
+    await refreshAll();
+  };
+
+  const handleDeleteInvestment = async (id) => {
+    await api.deleteInvestment(id);
+    await refreshAll();
+  };
+
+  const handleCreateLiability = async (payload) => {
+    await api.createLiability(payload);
+    await refreshAll();
+  };
+
+  const handleDeleteLiability = async (id) => {
+    await api.deleteLiability(id);
+    await refreshAll();
+  };
+
+  const handleUploadDocument = async (fd) => {
+    await api.uploadDocument(fd);
+    await refreshAll();
+  };
+
+  const handleDownloadDocument = async (id, filename) => {
+    await api.downloadDocument(id, filename);
+  };
+
+  const handleDeleteDocument = async (id) => {
+    await api.deleteDocument(id);
+    await refreshAll();
+  };
+
   const handleUpdatePairs = async (updatedPairs) => {
     const saved = await api.updatePairs(updatedPairs);
     setPairs(saved);
@@ -282,6 +365,10 @@ export default function App() {
     setCalendarEvents([]);
     setNotifications([]);
     setReport(null);
+    setInvestments([]);
+    setLiabilities([]);
+    setDocuments([]);
+    setIntelligence(null);
     setSummary(null);
     setInspectSelection(null);
     setActiveTab('overview');
@@ -319,9 +406,12 @@ export default function App() {
     { id: 'vault', label: 'Vault', icon: ShieldCheck },
     { id: 'ledger', label: 'Ledger', icon: ReceiptText },
     { id: 'budgets', label: 'Budgets', icon: PiggyBank },
-    { id: 'subscriptions', label: 'Subscriptions', icon: Repeat },
+    { id: 'subscriptions', label: 'Subs', icon: Repeat },
     { id: 'goals', label: 'Goals', icon: Target },
+    { id: 'wealth', label: 'Wealth', icon: TrendingUp },
+    { id: 'documents', label: 'Docs', icon: FileText },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
+    { id: 'insights', label: 'Insights', icon: Sparkles },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -329,8 +419,8 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-[#F8F9FA] text-[#0F172A]">
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white px-4 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex shrink-0 items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F172A] font-display text-xs font-bold text-white">
                 N
               </div>
@@ -346,7 +436,7 @@ export default function App() {
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#0F172A] text-white'
                         : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
@@ -359,16 +449,13 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
               className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#64748B] hover:border-[#0F172A] hover:text-[#0F172A] cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">Recall</span>
-              <kbd className="hidden rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 font-mono-num text-[10px] text-[#64748B] xl:inline">
-                ^K
-              </kbd>
             </button>
 
             <div className="relative">
@@ -384,7 +471,7 @@ export default function App() {
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#E2E8F0] bg-white p-3 z-50">
+                <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[#E2E8F0] bg-white p-3">
                   <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
                     <span className="text-xs font-semibold text-[#0F172A]">
                       Alerts ({notifications.length})
@@ -401,7 +488,7 @@ export default function App() {
                       <p className="py-4 text-center text-xs text-[#64748B]">All clear</p>
                     ) : (
                       notifications.map((n) => (
-                        <div key={n.id} className="rounded-xl bg-[#F8FAFC] p-2.5 border border-[#E2E8F0]">
+                        <div key={n.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
                           <p className="text-xs font-semibold text-[#0F172A]">{n.title}</p>
                           <p className="text-[11px] text-[#64748B]">{n.message}</p>
                         </div>
@@ -647,12 +734,46 @@ export default function App() {
                 onAddGoal={handleAddGoal}
               />
             )}
+            {activeTab === 'wealth' && (
+              <WealthView
+                investments={
+                  activePairFilter === 'all'
+                    ? investments
+                    : investments.filter((i) => i.pairId === activePairFilter)
+                }
+                liabilities={
+                  activePairFilter === 'all'
+                    ? liabilities
+                    : liabilities.filter((l) => l.pairId === activePairFilter)
+                }
+                privacyMode={privacyMode}
+                onCreateInvestment={handleCreateInvestment}
+                onDeleteInvestment={handleDeleteInvestment}
+                onCreateLiability={handleCreateLiability}
+                onDeleteLiability={handleDeleteLiability}
+              />
+            )}
+            {activeTab === 'documents' && (
+              <DocumentsView
+                documents={
+                  activePairFilter === 'all'
+                    ? documents
+                    : documents.filter((d) => d.pairId === activePairFilter)
+                }
+                onUpload={handleUploadDocument}
+                onDownload={handleDownloadDocument}
+                onDelete={handleDeleteDocument}
+              />
+            )}
             {activeTab === 'reports' && (
               <ReportsView
                 report={report}
                 calendarEvents={calendarEvents}
                 privacyMode={privacyMode}
               />
+            )}
+            {activeTab === 'insights' && (
+              <IntelligenceView intelligence={intelligence} privacyMode={privacyMode} />
             )}
             {activeTab === 'settings' && (
               <SettingsView

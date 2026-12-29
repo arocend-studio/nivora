@@ -230,4 +230,6 @@ dist-ssr/
 .env*
 *.db
 private_docs/
+*.keystore
+*.jks
 
