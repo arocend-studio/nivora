@@ -53,6 +53,10 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
   getWorkspace: () => request('/api/v1/workspace'),
+  getDashboardSummary: (pairId) =>
+    request(`/api/v1/dashboard/summary${pairId && pairId !== 'all' ? `?pairId=${pairId}` : ''}`),
+  completeOnboarding: (payload) =>
+    request('/api/v1/onboarding/complete', { method: 'POST', body: JSON.stringify(payload) }),
   updatePairs: (pairs) =>
     request('/api/v1/pairs', {
       method: 'PUT',
@@ -60,17 +64,32 @@ export const api = {
         pairs: pairs.map((p) => ({ id: p.id, email: p.email, phone: p.phone })),
       }),
     }),
+  createAccount: (payload) =>
+    request('/api/v1/accounts', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAccount: (id, payload) =>
+    request(`/api/v1/accounts/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteAccount: (id) => request(`/api/v1/accounts/${id}`, { method: 'DELETE' }),
   createVault: (payload) =>
     request('/api/v1/vault', { method: 'POST', body: JSON.stringify(payload) }),
+  updateVault: (id, payload) =>
+    request(`/api/v1/vault/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteVault: (id) => request(`/api/v1/vault/${id}`, { method: 'DELETE' }),
   createTransaction: (payload) =>
     request('/api/v1/transactions', { method: 'POST', body: JSON.stringify(payload) }),
+  importTransactions: (transactions) =>
+    request('/api/v1/transactions/import', {
+      method: 'POST',
+      body: JSON.stringify({ transactions }),
+    }),
   deleteTransaction: (id) => request(`/api/v1/transactions/${id}`, { method: 'DELETE' }),
   createGoal: (payload) =>
     request('/api/v1/goals', { method: 'POST', body: JSON.stringify(payload) }),
-  contributeGoal: (id, amount) =>
+  updateGoal: (id, payload) =>
+    request(`/api/v1/goals/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteGoal: (id) => request(`/api/v1/goals/${id}`, { method: 'DELETE' }),
+  contributeGoal: (id, amount, sourceAccountId = null) =>
     request(`/api/v1/goals/${id}/contribute`, {
       method: 'POST',
-      body: JSON.stringify({ amount }),
+      body: JSON.stringify({ amount, sourceAccountId }),
     }),
 };

@@ -8,12 +8,14 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatINR } from '../utils/formatters';
 import { PairBadge } from './PairBadge';
 
 export function DashboardView({
   user,
   pairs,
+  summary,
   activePairFilter,
   vaultItems,
   transactions,
@@ -27,17 +29,13 @@ export function DashboardView({
   const pairsUnconfigured = pairs.every((p) => !p.email && !p.phone);
   const mask = (val) => (privacyMode ? '••••••' : val);
 
-  const totalIncome = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpense = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
-  const totalSaved = transactions
-    .filter((t) => t.type === 'savings')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const totalIncome = summary?.totalIncome ?? 0;
+  const totalExpense = summary?.totalExpenses ?? 0;
+  const totalSaved = summary?.totalSavings ?? 0;
+  const netBalance = summary?.netCashflow ?? 0;
+  const netWorth = summary?.netWorth ?? 0;
+  const monthlySeries = summary?.monthlySeries ?? [];
 
-  const netBalance = totalIncome - totalExpense;
   const totalGoalTarget = goals.reduce((s, g) => s + g.targetAmount, 0);
   const totalGoalSaved = goals.reduce((s, g) => s + g.savedAmount, 0);
   const goalPct =
@@ -100,9 +98,14 @@ export function DashboardView({
       )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-12 2xl:gap-6">
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-5 2xl:p-6">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-4 2xl:p-6">
           <div>
-            <span className="text-xs font-medium text-[#64748B]">Net Cashflow</span>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#64748B]">Net Cashflow</span>
+              <span className="font-mono-num text-[11px] font-medium text-[#475569]">
+                Net Worth: {mask(formatINR(netWorth))}
+              </span>
+            </div>
             <p className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
               {mask(formatINR(netBalance))}
             </p>
@@ -131,31 +134,34 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-4 2xl:p-6">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-1 lg:col-span-5 2xl:p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B]">Identity Coverage</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-700" />
-          </div>
-          <div className="my-4 space-y-2.5">
-            <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-              <span className="text-xs font-medium text-[#0F172A]">Legal Pair Records</span>
-              <span className="font-mono-num text-sm font-semibold text-emerald-700">
-                {vaultItems.filter((v) => v.pairId === 'legal').length}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-              <span className="text-xs font-medium text-[#0F172A]">Casual Pair Records</span>
-              <span className="font-mono-num text-sm font-semibold text-amber-700">
-                {vaultItems.filter((v) => v.pairId === 'casual').length}
-              </span>
+            <div>
+              <h2 className="text-sm font-semibold text-[#0F172A]">Income vs. Expenses</h2>
+              <p className="text-xs text-[#64748B]">Calculated from authoritative ledger</p>
             </div>
           </div>
-          <button
-            onClick={() => onNavigate('vault')}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
-          >
-            Open Identity Vault →
-          </button>
+
+          <div className="mt-3 h-36 w-full">
+            {monthlySeries.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#E2E8F0] text-xs text-[#64748B]">
+                Log transactions to view monthly cashflow chart
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlySeries}>
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis hide />
+                  <Tooltip
+                    formatter={(val) => (privacyMode ? '••••••' : formatINR(val))}
+                    contentStyle={{ borderRadius: 12, borderColor: '#E2E8F0', fontSize: 12 }}
+                  />
+                  <Bar dataKey="income" fill="#059669" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expense" fill="#D97706" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 md:col-span-2 lg:col-span-3 2xl:p-6">
@@ -283,19 +289,21 @@ export function DashboardView({
                     <PairBadge pairId={tx.pairId} size="xs" />
                   </div>
                   <p className="mt-0.5 font-mono-num text-[11px] text-[#64748B]">
-                    {tx.date} · {tx.category}
+                    {tx.date} · {tx.category} · {tx.type}
                   </p>
                 </div>
                 <span
                   className={`shrink-0 font-mono-num text-sm font-semibold ${
-                    tx.type === 'income'
+                    tx.type === 'income' || tx.type === 'refund'
                       ? 'text-emerald-700'
+                      : tx.type === 'transfer'
+                      ? 'text-[#64748B]'
                       : tx.type === 'savings'
                       ? 'text-teal-700'
                       : 'text-[#0F172A]'
                   }`}
                 >
-                  {tx.type === 'income' ? '+' : '-'}
+                  {tx.type === 'income' || tx.type === 'refund' ? '+' : tx.type === 'transfer' ? '⇄ ' : '-'}
                   {mask(formatINR(tx.amount))}
                 </span>
               </button>

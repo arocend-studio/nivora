@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   LayoutGrid,
+  Landmark,
   ShieldCheck,
   ReceiptText,
   Target,
@@ -16,7 +17,9 @@ import { DEFAULT_PAIRS } from './utils/formatters';
 import { api, clearToken, getToken } from './utils/api';
 import { LandingPage } from './components/LandingPage';
 import { AuthView } from './components/AuthView';
+import { OnboardingModal } from './components/OnboardingModal';
 import { DashboardView } from './components/DashboardView';
+import { AccountsView } from './components/AccountsView';
 import { VaultView } from './components/VaultView';
 import { LedgerView } from './components/LedgerView';
 import { GoalsView } from './components/GoalsView';
@@ -34,22 +37,33 @@ export default function App() {
 
   const [user, setUser] = useState(null);
   const [pairs, setPairs] = useState(DEFAULT_PAIRS);
+  const [accounts, setAccounts] = useState([]);
   const [vaultItems, setVaultItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [goals, setGoals] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const [inspectSelection, setInspectSelection] = useState(null);
   const [quickAddTab, setQuickAddTab] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(null);
 
-  const loadWorkspace = async () => {
-    const data = await api.getWorkspace();
+  const refreshAll = async (pairFilter = activePairFilter) => {
+    const [data, sum] = await Promise.all([
+      api.getWorkspace(),
+      api.getDashboardSummary(pairFilter),
+    ]);
     setUser(data.user);
     setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
+    setAccounts(data.accounts || []);
     setVaultItems(data.vaultItems || []);
     setTransactions(data.transactions || []);
     setGoals(data.goals || []);
+    setSummary(sum);
+    if (!data.user.onboardingCompleted) {
+      setShowOnboarding(true);
+    }
     setSurface('app');
   };
 
@@ -57,15 +71,19 @@ export default function App() {
     const token = getToken();
     if (!token) return;
     let cancelled = false;
-    api
-      .getWorkspace()
-      .then((data) => {
+    Promise.all([api.getWorkspace(), api.getDashboardSummary('all')])
+      .then(([data, sum]) => {
         if (cancelled) return;
         setUser(data.user);
         setPairs(data.pairs.length ? data.pairs : DEFAULT_PAIRS);
+        setAccounts(data.accounts || []);
         setVaultItems(data.vaultItems || []);
         setTransactions(data.transactions || []);
         setGoals(data.goals || []);
+        setSummary(sum);
+        if (!data.user.onboardingCompleted) {
+          setShowOnboarding(true);
+        }
         setSurface('app');
       })
       .catch(() => {
@@ -81,6 +99,14 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!user || surface !== 'app') return;
+    api
+      .getDashboardSummary(activePairFilter)
+      .then(setSummary)
+      .catch(() => {});
+  }, [activePairFilter, user, surface]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -111,59 +137,59 @@ export default function App() {
     setTimeout(() => setCopiedKey(null), 1200);
   };
 
+  const handleCreateAccount = async (payload) => {
+    await api.createAccount(payload);
+    await refreshAll();
+  };
+
+  const handleToggleAccountArchive = async (id, nextStatus) => {
+    await api.updateAccount(id, { status: nextStatus });
+    await refreshAll();
+  };
+
+  const handleDeleteAccount = async (id) => {
+    await api.deleteAccount(id);
+    await refreshAll();
+  };
+
   const handleAddTransaction = async (newTx) => {
-    const saved = await api.createTransaction({
-      title: newTx.title,
-      type: newTx.type,
-      amount: newTx.amount,
-      category: newTx.category,
-      pairId: newTx.pairId,
-      date: newTx.date,
-      vaultId: newTx.vaultId,
-    });
-    setTransactions((prev) => [saved, ...prev]);
+    await api.createTransaction(newTx);
+    await refreshAll();
+  };
+
+  const handleImportCSV = async (items) => {
+    await api.importTransactions(items);
+    await refreshAll();
   };
 
   const handleAddVault = async (newItem) => {
-    const saved = await api.createVault({
-      title: newItem.title,
-      category: newItem.category,
-      pairId: newItem.pairId,
-      importance: newItem.importance,
-      identifierHint: newItem.identifierHint,
-      renewalDate: newItem.renewalDate,
-      linkedMonthlyCost: newItem.linkedMonthlyCost,
-      notes: newItem.notes,
-    });
-    setVaultItems((prev) => [saved, ...prev]);
+    await api.createVault(newItem);
+    await refreshAll();
+  };
+
+  const handleToggleVaultArchive = async (id, isArchived) => {
+    await api.updateVault(id, { isArchived });
+    await refreshAll();
   };
 
   const handleAddGoal = async (newGoal) => {
-    const saved = await api.createGoal({
-      title: newGoal.title,
-      subtitle: newGoal.subtitle,
-      targetAmount: newGoal.targetAmount,
-      deadline: newGoal.deadline,
-      priority: newGoal.priority,
-    });
-    setGoals((prev) => [...prev, saved]);
+    await api.createGoal(newGoal);
+    await refreshAll();
   };
 
   const handleDeleteItem = async (kind, id) => {
     if (kind === 'vault') {
       await api.deleteVault(id);
-      setVaultItems((prev) => prev.filter((v) => v.id !== id));
     } else {
       await api.deleteTransaction(id);
-      setTransactions((prev) => prev.filter((t) => t.id !== id));
     }
     setInspectSelection(null);
+    await refreshAll();
   };
 
   const handleContributeGoal = async (goalId, amount) => {
-    const res = await api.contributeGoal(goalId, amount);
-    setGoals((prev) => prev.map((g) => (g.id === goalId ? res.goal : g)));
-    setTransactions((prev) => [res.transaction, ...prev]);
+    await api.contributeGoal(goalId, amount);
+    await refreshAll();
   };
 
   const handleUpdatePairs = async (updatedPairs) => {
@@ -171,18 +197,26 @@ export default function App() {
     setPairs(saved);
   };
 
+  const handleCompleteOnboarding = async (payload) => {
+    await api.completeOnboarding(payload);
+    setShowOnboarding(false);
+    await refreshAll();
+  };
+
   const handleLogout = async () => {
     try {
       await api.logout();
     } catch {
-      /* ignore network errors on logout */
+      /* ignore */
     }
     clearToken();
     setUser(null);
     setPairs(DEFAULT_PAIRS);
+    setAccounts([]);
     setVaultItems([]);
     setTransactions([]);
     setGoals([]);
+    setSummary(null);
     setInspectSelection(null);
     setActiveTab('overview');
     setSurface('landing');
@@ -203,7 +237,7 @@ export default function App() {
         onSwitchMode={(mode) => setSurface(mode)}
         onBackPublic={() => setSurface('landing')}
         onAuthSuccess={async () => {
-          await loadWorkspace();
+          await refreshAll('all');
         }}
       />
     );
@@ -215,6 +249,7 @@ export default function App() {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutGrid },
+    { id: 'accounts', label: 'Accounts', icon: Landmark },
     { id: 'vault', label: 'Vault', icon: ShieldCheck },
     { id: 'ledger', label: 'Ledger', icon: ReceiptText },
     { id: 'goals', label: 'Goals', icon: Target },
@@ -242,7 +277,7 @@ export default function App() {
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#0F172A] text-white'
                         : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
@@ -281,7 +316,7 @@ export default function App() {
 
             <button
               onClick={() => setActiveTab('settings')}
-              className="hidden h-7 w-7 items-center justify-center rounded-full bg-[#F1F5F9] font-mono-num text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0] sm:inline-flex md:hidden cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#F1F5F9] font-mono-num text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0] md:hidden cursor-pointer"
             >
               {(user?.name || 'U').charAt(0).toUpperCase()}
             </button>
@@ -344,7 +379,7 @@ export default function App() {
             {pairs.map((pair) => {
               const isSelected = activePairFilter === pair.id;
               const isLegal = pair.id === 'legal';
-              const count = vaultItems.filter((v) => v.pairId === pair.id).length;
+              const count = vaultItems.filter((v) => v.pairId === pair.id && !v.isArchived).length;
               return (
                 <div
                   key={pair.id}
@@ -423,6 +458,7 @@ export default function App() {
               <DashboardView
                 user={user}
                 pairs={pairs}
+                summary={summary}
                 activePairFilter={activePairFilter}
                 vaultItems={filteredVault}
                 transactions={filteredTx}
@@ -433,6 +469,19 @@ export default function App() {
                 onOpenQuickAdd={(tab) => setQuickAddTab(tab)}
               />
             )}
+            {activeTab === 'accounts' && (
+              <AccountsView
+                accounts={
+                  activePairFilter === 'all'
+                    ? accounts
+                    : accounts.filter((a) => a.pairId === activePairFilter)
+                }
+                privacyMode={privacyMode}
+                onCreateAccount={handleCreateAccount}
+                onToggleArchive={handleToggleAccountArchive}
+                onDeleteAccount={handleDeleteAccount}
+              />
+            )}
             {activeTab === 'vault' && (
               <VaultView
                 pairs={pairs}
@@ -440,6 +489,7 @@ export default function App() {
                 privacyMode={privacyMode}
                 onSelectInspect={setInspectSelection}
                 onOpenQuickAdd={(tab) => setQuickAddTab(tab)}
+                onToggleArchive={handleToggleVaultArchive}
                 onNavigate={setActiveTab}
               />
             )}
@@ -450,6 +500,7 @@ export default function App() {
                 privacyMode={privacyMode}
                 onSelectInspect={setInspectSelection}
                 onOpenQuickAdd={(tab) => setQuickAddTab(tab)}
+                onImportCSV={handleImportCSV}
               />
             )}
             {activeTab === 'goals' && (
@@ -492,7 +543,7 @@ export default function App() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
                 active ? 'text-[#0F172A]' : 'text-[#94A3B8]'
               }`}
             >
@@ -516,7 +567,7 @@ export default function App() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-medium cursor-pointer ${
                 active ? 'text-[#0F172A]' : 'text-[#94A3B8]'
               }`}
             >
@@ -527,9 +578,18 @@ export default function App() {
         })}
       </nav>
 
+      {showOnboarding && (
+        <OnboardingModal
+          pairs={pairs}
+          onComplete={handleCompleteOnboarding}
+          onSkip={() => setShowOnboarding(false)}
+        />
+      )}
+
       {quickAddTab && (
         <QuickAddModal
           initialTab={quickAddTab}
+          accounts={accounts}
           onClose={() => setQuickAddTab(null)}
           onAddTransaction={handleAddTransaction}
           onAddVault={handleAddVault}

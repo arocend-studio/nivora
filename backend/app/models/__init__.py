@@ -1,5 +1,6 @@
 from app.models.entities import (
     AuditLog,
+    FinancialAccount,
     Goal,
     IdentityPair,
     PasswordResetToken,
@@ -11,6 +12,7 @@ from app.models.entities import (
 
 __all__ = [
     "AuditLog",
+    "FinancialAccount",
     "Goal",
     "IdentityPair",
     "PasswordResetToken",

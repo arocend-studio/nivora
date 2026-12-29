@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
-import { Copy, Check, Star, Search, Calendar, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import { Copy, Check, Star, Search, Calendar, Plus, ShieldCheck, Sparkles, Archive } from 'lucide-react';
 import { PairBadge } from './PairBadge';
 import { VAULT_CATEGORIES, formatINR } from '../utils/formatters';
 
-export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onOpenQuickAdd, onNavigate }) {
+export function VaultView({
+  pairs,
+  vaultItems,
+  privacyMode,
+  onSelectInspect,
+  onOpenQuickAdd,
+  onToggleArchive,
+  onNavigate,
+}) {
   const [importanceFilter, setImportanceFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState('');
   const [copiedKey, setCopiedKey] = useState(null);
 
@@ -18,6 +27,8 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
   };
 
   const filtered = vaultItems.filter((item) => {
+    if (!showArchived && item.isArchived) return false;
+    if (showArchived && !item.isArchived) return false;
     if (importanceFilter === 'critical' && item.importance !== 'critical') return false;
     if (categoryFilter !== 'All' && item.category !== categoryFilter) return false;
     if (query.trim()) {
@@ -42,19 +53,32 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
             Identity Vault
           </h1>
         </div>
-        <button
-          onClick={() => onOpenQuickAdd('vault')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Save Account / Doc
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowArchived(!showArchived)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium cursor-pointer ${
+              showArchived
+                ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                : 'border-[#CBD5E1] bg-white text-[#475569]'
+            }`}
+          >
+            <Archive className="h-3.5 w-3.5" />
+            {showArchived ? 'Viewing Archived' : 'Archived'}
+          </button>
+          <button
+            onClick={() => onOpenQuickAdd('vault')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Save Account / Doc
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         {pairs.map((pair) => {
           const isLegal = pair.id === 'legal';
-          const count = vaultItems.filter((v) => v.pairId === pair.id).length;
+          const count = vaultItems.filter((v) => v.pairId === pair.id && !v.isArchived).length;
           return (
             <div
               key={pair.id}
@@ -120,7 +144,7 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
               </div>
 
               <div className="mt-3 flex items-center justify-between font-mono-num text-[11px] text-[#475569]">
-                <span>{count} connected records</span>
+                <span>{count} active records</span>
                 <span>{isLegal ? 'HIGH SECURITY' : 'EVERYDAY'}</span>
               </div>
             </div>
@@ -172,24 +196,28 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center">
-          <p className="text-sm font-semibold text-[#0F172A]">No vault records yet</p>
+          <p className="text-sm font-semibold text-[#0F172A]">
+            {showArchived ? 'No archived vault records' : 'No vault records yet'}
+          </p>
           <p className="mt-1 text-xs text-[#64748B]">
             Save your banks, government portals, property docs, or apps to map them to your pairs.
           </p>
-          <button
-            onClick={() => onOpenQuickAdd('vault')}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add First Record
-          </button>
+          {!showArchived && (
+            <button
+              onClick={() => onOpenQuickAdd('vault')}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add First Record
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {filtered.map((item) => {
             const linkedPair = pairs.find((p) => p.id === item.pairId);
             return (
-              <button
+              <div
                 key={item.id}
                 onClick={() => onSelectInspect({ kind: 'vault', data: item })}
                 className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-[#CBD5E1] cursor-pointer"
@@ -219,7 +247,7 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
                   <span className="truncate font-mono-num">
                     {privacyMode ? '••••@••••' : linkedPair?.email || 'Pair not set'}
                   </span>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-2">
                     {item.linkedMonthlyCost > 0 && (
                       <span className="font-mono-num font-semibold text-[#0F172A]">
                         {formatINR(item.linkedMonthlyCost)}/mo
@@ -231,9 +259,18 @@ export function VaultView({ pairs, vaultItems, privacyMode, onSelectInspect, onO
                         {item.renewalDate}
                       </span>
                     )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleArchive(item.id, !item.isArchived);
+                      }}
+                      className="rounded px-1.5 py-0.5 text-[10px] font-medium text-[#475569] hover:bg-[#F1F5F9]"
+                    >
+                      {item.isArchived ? 'Restore' : 'Archive'}
+                    </button>
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

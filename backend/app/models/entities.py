@@ -15,6 +15,9 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     email_verified = Column(Boolean, default=False, nullable=False)
+    onboarding_completed = Column(Boolean, default=False, server_default="0", nullable=False)
+    currency = Column(String(10), default="INR", server_default="INR", nullable=False)
+    timezone = Column(String(64), default="Asia/Kolkata", server_default="Asia/Kolkata", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -22,6 +25,7 @@ class User(Base):
     reset_tokens = relationship("PasswordResetToken", back_populates="user", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user", cascade="all, delete-orphan")
     pairs = relationship("IdentityPair", back_populates="user", cascade="all, delete-orphan")
+    accounts = relationship("FinancialAccount", back_populates="user", cascade="all, delete-orphan")
     vault_items = relationship("VaultItem", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     goals = relationship("Goal", back_populates="user", cascade="all, delete-orphan")
@@ -79,19 +83,40 @@ class IdentityPair(Base):
 
     user = relationship("User", back_populates="pairs")
 
+class FinancialAccount(Base):
+    __tablename__ = "financial_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    pair_id = Column(String(20), default="legal", nullable=False)
+    name = Column(String(120), nullable=False)
+    account_type = Column(String(30), nullable=False)
+    institution = Column(String(120), default="")
+    currency = Column(String(10), default="INR", nullable=False)
+    opening_balance = Column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    current_balance = Column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    status = Column(String(20), default="active", nullable=False)
+    description = Column(String(255), default="")
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="accounts")
+
 class VaultItem(Base):
     __tablename__ = "vault_items"
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     pair_id = Column(String(20), nullable=False)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(160), nullable=False)
+    website = Column(String(255), default="")
     category = Column(String(60), nullable=False)
     importance = Column(String(20), default="normal")
     identifier_hint = Column(String(255), default="")
     renewal_date = Column(String(20), nullable=True)
     linked_monthly_cost = Column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
     notes = Column(Text, default="")
+    is_archived = Column(Boolean, default=False, server_default="0", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="vault_items")
@@ -103,11 +128,16 @@ class Transaction(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     pair_id = Column(String(20), nullable=False)
     vault_id = Column(Integer, ForeignKey("vault_items.id", ondelete="SET NULL"), nullable=True)
+    source_account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="SET NULL"), nullable=True)
+    destination_account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(160), nullable=False)
     tx_type = Column(String(20), nullable=False)
     amount = Column(Numeric(14, 2), nullable=False)
     category = Column(String(60), nullable=False)
+    payment_method = Column(String(40), default="UPI")
     tx_date = Column(String(20), nullable=False)
+    notes = Column(Text, default="")
+    idempotency_key = Column(String(80), nullable=True, index=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="transactions")
@@ -123,6 +153,7 @@ class Goal(Base):
     saved_amount = Column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
     deadline = Column(String(40), default="No deadline")
     priority = Column(String(40), default="Priority 1")
+    status = Column(String(20), default="active", server_default="active", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="goals")

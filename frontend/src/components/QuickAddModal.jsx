@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 
-export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransaction, onAddVault }) {
+export function QuickAddModal({
+  initialTab = 'transaction',
+  accounts = [],
+  onClose,
+  onAddTransaction,
+  onAddVault,
+}) {
   const [tab, setTab] = useState(initialTab);
 
   const [txTitle, setTxTitle] = useState('');
@@ -9,36 +15,44 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
   const [txAmount, setTxAmount] = useState('');
   const [txCategory, setTxCategory] = useState('Living');
   const [txPair, setTxPair] = useState('casual');
+  const [txMethod, setTxMethod] = useState('UPI');
+  const [sourceAccountId, setSourceAccountId] = useState('');
+  const [destinationAccountId, setDestinationAccountId] = useState('');
 
   const [vTitle, setVTitle] = useState('');
+  const [vWebsite, setVWebsite] = useState('');
   const [vCategory, setVCategory] = useState('Banking');
   const [vPair, setVPair] = useState('legal');
   const [vImportance, setVImportance] = useState('critical');
   const [vHint, setVHint] = useState('');
   const [vNotes, setVNotes] = useState('');
 
-  const submitTx = (e) => {
+  const activeAccounts = accounts.filter((a) => a.status === 'active');
+
+  const submitTx = async (e) => {
     e.preventDefault();
     if (!txTitle.trim() || !txAmount) return;
-    onAddTransaction({
-      id: `t-${Date.now()}`,
+    await onAddTransaction({
       title: txTitle.trim(),
       type: txType,
       amount: Number(txAmount),
       category: txCategory,
       pairId: txPair,
+      paymentMethod: txMethod,
       date: new Date().toISOString().slice(0, 10),
+      sourceAccountId: sourceAccountId ? Number(sourceAccountId) : null,
+      destinationAccountId: destinationAccountId ? Number(destinationAccountId) : null,
       vaultId: null,
     });
     onClose();
   };
 
-  const submitVault = (e) => {
+  const submitVault = async (e) => {
     e.preventDefault();
     if (!vTitle.trim()) return;
-    onAddVault({
-      id: `v-${Date.now()}`,
+    await onAddVault({
       title: vTitle.trim(),
+      website: vWebsite.trim(),
       category: vCategory,
       pairId: vPair,
       importance: vImportance,
@@ -52,7 +66,7 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/30 backdrop-blur-xs p-0 sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-2xl border border-[#E2E8F0] bg-white p-5 text-[#0F172A] sm:rounded-2xl">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-[#E2E8F0] bg-white p-5 text-[#0F172A] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
           <div className="flex gap-1 rounded-xl bg-[#F1F5F9] p-1">
             <button
@@ -82,13 +96,13 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
 
         {tab === 'transaction' ? (
           <form onSubmit={submitTx} className="mt-4 space-y-3.5">
-            <div className="grid grid-cols-3 gap-1.5">
-              {['expense', 'income', 'savings'].map((type) => (
+            <div className="grid grid-cols-5 gap-1">
+              {['expense', 'income', 'transfer', 'savings', 'refund'].map((type) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => setTxType(type)}
-                  className={`rounded-lg border py-1.5 text-xs font-medium capitalize cursor-pointer ${
+                  className={`rounded-lg border py-1.5 text-[11px] font-medium capitalize cursor-pointer ${
                     txType === type
                       ? 'border-[#0F172A] bg-[#0F172A] text-white'
                       : 'border-[#E2E8F0] bg-white text-[#64748B]'
@@ -105,22 +119,23 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
                 required
                 value={txTitle}
                 onChange={(e) => setTxTitle(e.target.value)}
-                placeholder="e.g., Client Retainer or Electricity Bill"
+                placeholder="e.g., Client Retainer, Transfer, or Bill"
                 className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="text-xs font-medium text-[#475569]">Amount (₹)</label>
                 <input
                   required
                   type="number"
-                  min="1"
+                  step="0.01"
+                  min="0.01"
                   value={txAmount}
                   onChange={(e) => setTxAmount(e.target.value)}
                   placeholder="2500"
-                  className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono-num text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono-num text-sm text-[#0F172A] focus:border-[#0F172A] focus:outline-none"
                 />
               </div>
               <div>
@@ -131,7 +146,59 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
                   className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:border-[#0F172A] focus:outline-none"
                 />
               </div>
+              <div>
+                <label className="text-xs font-medium text-[#475569]">Method</label>
+                <select
+                  value={txMethod}
+                  onChange={(e) => setTxMethod(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-2 py-2 text-xs text-[#0F172A] focus:border-[#0F172A] focus:outline-none"
+                >
+                  <option>UPI</option>
+                  <option>Bank</option>
+                  <option>Card</option>
+                  <option>Cash</option>
+                </select>
+              </div>
             </div>
+
+            {activeAccounts.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {(txType === 'expense' || txType === 'transfer' || txType === 'savings') && (
+                  <div>
+                    <label className="text-[11px] font-medium text-[#475569]">From Account</label>
+                    <select
+                      value={sourceAccountId}
+                      onChange={(e) => setSourceAccountId(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs focus:border-[#0F172A] focus:outline-none"
+                    >
+                      <option value="">None</option>
+                      {activeAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {(txType === 'income' || txType === 'refund' || txType === 'transfer' || txType === 'savings') && (
+                  <div>
+                    <label className="text-[11px] font-medium text-[#475569]">To Account</label>
+                    <select
+                      value={destinationAccountId}
+                      onChange={(e) => setDestinationAccountId(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs focus:border-[#0F172A] focus:outline-none"
+                    >
+                      <option value="">None</option>
+                      {activeAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label className="text-xs font-medium text-[#475569]">Identity Pair Used</label>
@@ -172,14 +239,24 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
           <form onSubmit={submitVault} className="mt-4 space-y-3.5">
             <div>
               <label className="text-xs font-medium text-[#475569]">
-                Website / App / Document Name
+                Service / App / Document Name
               </label>
               <input
                 required
                 value={vTitle}
                 onChange={(e) => setVTitle(e.target.value)}
-                placeholder="e.g., SBI YONO, Income Tax Portal, Spotify"
+                placeholder="e.g., SBI YONO, Income Tax Portal, GitHub"
                 className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[#475569]">Website (Optional)</label>
+              <input
+                value={vWebsite}
+                onChange={(e) => setVWebsite(e.target.value)}
+                placeholder="https://..."
+                className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono-num text-xs text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
               />
             </div>
 
@@ -248,7 +325,7 @@ export function QuickAddModal({ initialTab = 'transaction', onClose, onAddTransa
               <input
                 value={vHint}
                 onChange={(e) => setVHint(e.target.value)}
-                placeholder="e.g., Username @dipxcode, 2FA via Authenticator"
+                placeholder="e.g., Username hint, 2FA via Legal SIM"
                 className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
               />
             </div>
