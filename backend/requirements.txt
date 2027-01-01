@@ -3,6 +3,7 @@ uvicorn[standard]
 sqlalchemy
 alembic
 pydantic[email]
+psycopg[binary]
 psycopg2-binary
 pyjwt
 bcrypt
