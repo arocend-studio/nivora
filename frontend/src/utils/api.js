@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
 export const getToken = () => localStorage.getItem('nivora_token');
 export const setToken = (token) => localStorage.setItem('nivora_token', token);
