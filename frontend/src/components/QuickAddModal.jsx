@@ -16,6 +16,10 @@ export function QuickAddModal({
   const [txCategory, setTxCategory] = useState('Living');
   const [txPair, setTxPair] = useState('casual');
   const [txMethod, setTxMethod] = useState('UPI');
+  const [txDate, setTxDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
   const [sourceAccountId, setSourceAccountId] = useState('');
   const [destinationAccountId, setDestinationAccountId] = useState('');
 
@@ -39,7 +43,7 @@ export function QuickAddModal({
       category: txCategory,
       pairId: txPair,
       paymentMethod: txMethod,
-      date: new Date().toISOString().slice(0, 10),
+      date: txDate,
       sourceAccountId: sourceAccountId ? Number(sourceAccountId) : null,
       destinationAccountId: destinationAccountId ? Number(destinationAccountId) : null,
       vaultId: null,
@@ -159,6 +163,17 @@ export function QuickAddModal({
                   <option>Cash</option>
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[#475569]">Date</label>
+              <input
+                required
+                type="date"
+                value={txDate}
+                onChange={(e) => setTxDate(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono-num text-xs text-[#0F172A] focus:border-[#0F172A] focus:outline-none"
+              />
             </div>
 
             {activeAccounts.length > 0 && (

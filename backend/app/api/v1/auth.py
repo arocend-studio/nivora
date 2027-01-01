@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
-from app.config import ACCESS_TOKEN_EXPIRE_MINUTES, COOKIE_SECURE, REFRESH_TOKEN_EXPIRE_DAYS
+from app.config import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    COOKIE_SAMESITE,
+    COOKIE_SECURE,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
 from app.core.deps import get_current_auth
 from app.core.security import check_rate_limit
 from app.database import get_db
@@ -24,7 +29,7 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str)
         value=access_token,
         httponly=True,
         secure=COOKIE_SECURE,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
     )
@@ -33,14 +38,14 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str)
         value=refresh_token,
         httponly=True,
         secure=COOKIE_SECURE,
-        samesite="lax",
+        samesite=COOKIE_SAMESITE,
         max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path="/",
     )
 
 def _clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie("nivora_access", path="/")
-    response.delete_cookie("nivora_refresh", path="/")
+    response.delete_cookie("nivora_access", path="/", secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
+    response.delete_cookie("nivora_refresh", path="/", secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE)
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(
